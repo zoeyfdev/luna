@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 
 #include "ast.h"
 #include "types.h"
@@ -6,13 +7,20 @@
 #include "../../lcc_shared/libvector.h"
 #include "util.h"
 #include "../env/env.h"
+#include "parse.h"
 
 #define PEEK(by) (peek(tokens, &i, (by)))
 #define EXPECT(t) (expect(tokens, &i, (t)))
 
+extern ast* current_tu;
+scope* current_scope;
+
 int parse_leaf(vector* tokens, int i, ast_node* decl, ast_node** r) {
     if (PEEK(0)->type == TOK_IDENTIFIER) {
+        token* t = EXPECT(TOK_IDENTIFIER);
+        ast_node* variable = variable_search(current_tu, t->value, current_scope, true, t);
 
+        *r = variable;
     } else if (PEEK(0)->type == TOK_NUMBER) {
         token* int_token = EXPECT(TOK_NUMBER);
         ast_node* num_lit = new_node(AST_INTEGER_LITERAL);
@@ -117,7 +125,7 @@ int parse_14(vector* tokens, int i, ast_node* decl, ast_node** r) { // simple an
     ast_node* left = *r;
 P14_TOP:
     i = parse_13(tokens, i, decl, &left);
-
+P14_BYPASS:
     if (PEEK(0)->type == TOK_EQUAL) {
         EXPECT(TOK_EQUAL);
         ast_node* right; 
@@ -127,6 +135,10 @@ P14_TOP:
         assignment->content.assignment.target = left;
         assignment->content.assignment.value = right;
         left = assignment;
+
+        if (PEEK(0)->type == TOK_EQUAL)
+            goto P14_BYPASS;
+
         goto P14_TOP;
     }
 
@@ -160,6 +172,30 @@ int parse_statement(vector* tokens, int i, ast_node* decl) {
         add_node(decl, _asm_node);
 
         EXPECT(TOK_R_PAREN);
+    } else if (t->type == TOK_IDENTIFIER && !strcmp(t->value, "goto")) {
+        EXPECT(TOK_IDENTIFIER);
+
+        ast_node* goto_node = new_node(AST_GOTO_STATEMENT);
+        token* label = EXPECT(TOK_IDENTIFIER);
+
+        goto_node->content.goto_statement.label = label->value;
+        add_node(decl, goto_node);
+    } else if (is_qualifier(t) || is_type(t)) {
+        vector* _tokens = vec_init(sizeof(token**), 0);
+
+        for (int j = i; j < tokens->elements; j++) {
+            token* _t = ((token**) tokens->data)[j];
+
+            vec_grow(_tokens, 1);
+            ((token**) _tokens->data)[_tokens->next] = _t;
+
+            if (_t->type == TOK_SEMI) {
+                i = j;
+                break;
+            }
+        } 
+
+        parse(_tokens, current_scope, decl);
     } else {
         // assume expression
         ast_node* e;
@@ -175,7 +211,9 @@ int parse_statement(vector* tokens, int i, ast_node* decl) {
     return i;
 }
 
-int parse_local(vector* tokens, int start, ast_node* decl) {
+int parse_local(vector* tokens, int start, ast_node* decl, scope* s) {
+    current_scope = s;
+
     int i = start;
     while (i < tokens->elements)
         i = parse_statement(tokens, i, decl);

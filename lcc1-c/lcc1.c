@@ -10,6 +10,7 @@
 #include "parse/parse.h"
 #include "parse/ast.h"
 #include "codegen/codegen.h"
+#include "env/env.h"
 
 int main(int argc, char* argv[]) {
     for (int i = 1; i < argc; i++) {
@@ -22,17 +23,23 @@ int main(int argc, char* argv[]) {
             char* out_fn = calloc(1, strlen(base) + 4);
 
             if (f_contents == NULL) {
-                lcc_fatal(NULL, 0, "could not open file '", arg, "': no such file or directory", NULL);
+                lcc_fatal(NULL, 0, "could not open file '", arg, "': ", "perror", NULL);
                 exit(1);
             }
 
             parse_init();
-            ast* tu = parse(lex(cpp(arg, f_contents, "+-*/%&|^~<>=!?:;.,()[]{}")));
-            char* buf = codegen_l2(tu, false);
+            vector* preprocessed = cpp(arg, f_contents, "+-*/%&|^~=!?:;.,<>()[]{}");
+            vector* tokens = lex(preprocessed);
+            // TODO: typecheck
+            parse(tokens, ROOT_SCOPE, NULL);
 
-            strcat(out_fn, base);
-            strcat(out_fn, ".s");
-            write_file(out_fn, (unsigned char*) buf, strlen(buf));
+            if (!LIBERROR_COLLECT_ERROR) {
+                char* buf = codegen_l2(current_tu, false);
+
+                strcat(out_fn, base);
+                strcat(out_fn, ".s");
+                write_file(out_fn, (unsigned char*) buf, strlen(buf));
+            }
         }
     }
     

@@ -145,7 +145,7 @@ else
 endif
 
 quick: # atomic install
-	sh -c "make"
+	sh -c "make DEBUG=true"
 	sh -c "sudo make install"
 
 clean:

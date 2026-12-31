@@ -24,6 +24,7 @@ typedef enum {
 
     AST_ASSEMBLY_STATEMENT,
     AST_STATEMENT_EXPRESSION,
+    AST_GOTO_STATEMENT, 
 
     AST_VARIABLE,
     AST_ASSEMBLY_DECL
@@ -77,6 +78,10 @@ typedef struct {
     ast_node* expression;
 } statement_expression;
 
+typedef struct {
+    char* label;
+} goto_statement;
+
 // Declarations
 
 typedef struct {
@@ -116,6 +121,7 @@ struct ast_node {
 
         assembly assembly;
         statement_expression statement_expression;
+        goto_statement goto_statement;
 
         variable variable;
     } content;

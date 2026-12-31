@@ -1,6 +1,31 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
+#include <errno.h>
+#include <string.h>
+
+bool LIBERROR_COLLECT_ERROR = false;
+
+void err_print_loop(va_list strings) {
+    char* s;
+    bool inhibit = false;
+
+    while ((s = ((char*) va_arg(strings, char*))) && (s != NULL)) {
+        if (strcmp(s, "perror")) {
+            fprintf(stderr, "\033[1;39m%s\033[0m", s);
+            inhibit = false;
+        } else {
+            fprintf(stderr, "\033[1;39m");
+            perror(NULL);
+            fprintf(stderr, "\033[0m");
+            
+            inhibit = true;
+        }
+    }
+
+    if (!inhibit)
+        fprintf(stderr, "\n");
+}
 
 void lcc_ice(char* label, int line, ...) {
     if (label != NULL)
@@ -17,12 +42,8 @@ void lcc_ice(char* label, int line, ...) {
 
     va_list strings;
     va_start(strings, line);
-
-    char* s;
-    while ((s = ((char*) va_arg(strings, char*))) && (s != NULL))
-        fprintf(stderr, "\033[1;39m%s\033[0m", s);
-
-    fprintf(stderr, "\n");
+    err_print_loop(strings);
+    va_end(strings);
 
     fprintf(stderr, "Please file a bug report on the GitHub repository and provide the source code file(s) you used.\n");
     fprintf(stderr, "compilation terminated.\n");
@@ -45,12 +66,8 @@ void lcc_fatal(char* label, int line, ...) {
 
     va_list strings;
     va_start(strings, line);
-
-    char* s;
-    while ((s = ((char*) va_arg(strings, char*))) && (s != NULL))
-        fprintf(stderr, "\033[1;39m%s\033[0m", s);
-
-    fprintf(stderr, "\n");
+    err_print_loop(strings);
+    va_end(strings);
 
     fprintf(stderr, "compilation terminated.\n");
 
@@ -58,6 +75,8 @@ void lcc_fatal(char* label, int line, ...) {
 }
 
 void lcc_error(char* label, int line, bool* marker, ...) {
+    LIBERROR_COLLECT_ERROR = true;
+
     if (label != NULL)
         fprintf(stderr, "\033[1;39m%s:\033[0m", label);
     else
@@ -72,12 +91,8 @@ void lcc_error(char* label, int line, bool* marker, ...) {
 
     va_list strings;
     va_start(strings, marker);
-
-    char* s;
-    while ((s = ((char*) va_arg(strings, char*))) && (s != NULL))
-        fprintf(stderr, "\033[1;39m%s\033[0m", s);
-
-    fprintf(stderr, "\n");
+    err_print_loop(strings);
+    va_end(strings);
 
     if (marker != NULL)
         *marker = true;

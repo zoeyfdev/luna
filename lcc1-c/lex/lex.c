@@ -55,6 +55,7 @@ token_type return_tok_type(char* value) {
 
         if (worked)
             return TOK_NUMBER;
+
         return TOK_IDENTIFIER;
     }
 

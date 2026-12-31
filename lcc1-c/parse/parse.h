@@ -2,5 +2,7 @@
 
 #include "ast.h"
 
-ast* parse(vector* tokens);
+extern ast* current_tu;
+
+void parse(vector* tokens, scope* s, ast_node* parent);
 void parse_init();

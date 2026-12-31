@@ -224,6 +224,7 @@ vector* tokenize(char* buffer, char* file, char* match_str) {
 
         if (buf->elements > 0) {
             vec_grow(buf, 1);
+            ((char*) buf->data)[buf->next] = 0;
             INSERT_TOKEN(buf->data);
         }
     }

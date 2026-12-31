@@ -4,6 +4,7 @@
 #include "types.h"
 #include "codegen.h"
 #include "../../parse/types.h"
+#include "../../../lcc_shared/liberror.h"
 
 codegen_return* new_cgr() {
     codegen_return* cgr = calloc(1, sizeof(codegen_return));
@@ -27,7 +28,7 @@ void emit_store(c_type* type_info, char* dst, char* src) {
         } else if (type_info->type == TYPE_I32) {
             write("str32 ", true);
         } else if (type_info->type == TYPE_I64) {
-            // unimpl msg
+            printf(UNIMPL_MESSAGE "64-bit integers are not implemented.\n"); 
         }
     } else {
         write("str_ptr ", true);  
@@ -48,7 +49,7 @@ void emit_load(c_type* type_info, char* dst, char* src) {
         } else if (type_info->type == TYPE_I32) {
             write("lod32 ", true);
         } else if (type_info->type == TYPE_I64) {
-            // unimpl msg
+            printf(UNIMPL_MESSAGE "64-bit integers are not implemented.\n");
         }
     } else {
         write("lod_ptr ", true);  

@@ -26,6 +26,8 @@ void write_header(char* buf, bool indent) {
 }
 
 void write(char* buf, bool indent) {
+    if (buf == NULL)
+        return;
     if (indent)
         for (int i = 0; i < 4; i++) {
             vec_grow(stream, 1);
@@ -91,6 +93,24 @@ codegen_return* codegen_leaf(ast_node* leaf, bool read) {
         ret->_register = r;
         ret->type_info = leaf->content.string_literal.type_info;
         return ret;
+    } else if (leaf->type == AST_VARIABLE) {
+        char* r = take_register();
+        codegen_return* ret = new_cgr();
+
+        write("mov ", true);
+        write(r, false);
+        write(", ", false);
+        write(leaf->content.variable.internal, false);
+        write("\n", true);
+
+        if (read) {
+            emit_load(&leaf->content.variable.type_info, r, r);
+            ret->read = true;
+        }
+
+        ret->_register = r;
+        ret->type_info = leaf->content.variable.type_info;
+        return ret;
     }
 
     lcc_ice(NULL, 0, "no return value for codegen_leaf()", NULL);
@@ -99,7 +119,8 @@ codegen_return* codegen_leaf(ast_node* leaf, bool read) {
 
 codegen_return* codegen_expression(ast_node* expression, bool read) {
     if (expression->type == AST_INTEGER_LITERAL ||
-            expression->type == AST_STRING_LITERAL) {
+            expression->type == AST_STRING_LITERAL ||
+            expression->type == AST_VARIABLE) {
         return codegen_leaf(expression, read);
     } else if (expression->type == AST_ASSIGNMENT) {
         codegen_return* target = codegen_expression(expression->content.assignment.target, false);
@@ -121,6 +142,62 @@ void codegen_statement(ast_node* statement) {
         write("    // Inline assembly\n", false);
     } else if (statement->type == AST_STATEMENT_EXPRESSION) {
         free_register(codegen_expression(statement->content.statement_expression.expression, true)->_register);
+    } else if (statement->type == AST_GOTO_STATEMENT) {
+        write("jmp ", true);
+        write(statement->content.goto_statement.label, false);
+        write("\n", false);
+    }
+}
+
+void generate_empty(variable v) {
+    if (v.type_info.pointer_length > 0) {
+        write_header(".ptr 0\n", true);
+    } else {
+        switch (v.type_info.type) {
+        case TYPE_I8:
+            write_header(".byte 0x00\n", true);
+            break;
+        case TYPE_I16:
+            write_header(".word 0x0000\n", true);
+            break;
+        case TYPE_I32:
+            write_header(".dword 0x00000000\n", true);
+            break;
+        }
+    }
+    
+    write_header("\n", false); 
+}
+
+void codegen_comptime(ast_node* decl) {
+    if (decl->type == AST_INTEGER_LITERAL) {
+        c_type info = decl->content.integer_literal.type_info;
+
+        if (info.pointer_length > 0) {
+            write(".ptr ", true);
+        } else {
+            if (info.type == TYPE_I8) {
+                write(".byte ", true);
+            } else if (info.type == TYPE_I16) {
+                write(".word ", true);
+            } else if (info.type == TYPE_I32) {
+                write(".dword ", true);
+            }
+        }
+        
+        write(decl->content.integer_literal.value, false);
+        write("\n", true);
+    } else if (decl->type == AST_STRING_LITERAL) {
+        char* name = generate_generic();
+        write_header(name, false);
+        write_header(":\n", false);
+        write_header(".asciz \"", true);
+        write_header(decl->content.string_literal.value, false);
+        write_header("\"\n", false);
+
+        write(".ptr ", true);
+        write(name, false);
+        write("\n", false);
     }
 }
 
@@ -130,26 +207,21 @@ void codegen_decl(ast_node* decl) {
         write_header("    // Inline assembly\n", false);
     } else if (decl->type == AST_VARIABLE) {
         variable v = decl->content.variable;
-
+        
         if (!v.type_info.external) { 
             if (v.kind == KIND_VARIABLE) {
-                write_header(v.name, false);
-                write_header(":\n", false);
-                if ((v.scope == 0 || v.type_info._static) && !v._register) {
-                    // const codegen
-                    switch (v.type_info.type) {
-                    case TYPE_I8:
-                        write_header(".byte 0x00\n", true);
-                        break;
-                    case TYPE_I16:
-                        write_header(".word 0x0000\n", true);
-                        break;
-                    case TYPE_I32:
-                        write_header(".dword 0x00000000\n", true);
-                        break;
+                write(v.name, false);
+                write(":\n", false);
+                if (v.children->elements > 0) {
+                    if (v.scope == 0) {
+                        codegen_comptime(((ast_node**) v.children->data)[0]);
+                    } else {
+                        generate_empty(v);
                     }
-                    write_header("\n", false);
-                } 
+                } else {
+                    generate_empty(v);
+                }
+                write("\n", false);
             } else if (v.kind == KIND_FUNCTION) {
                 write(v.name, false);
                 write(":\n", false);
@@ -159,6 +231,7 @@ void codegen_decl(ast_node* decl) {
                 }
             }
         }
+        
     } 
 }
 

@@ -11,4 +11,5 @@ token* expect(vector* tokens, int* i, token_type t);
 bool is_qualifier(token* t);
 void add_node(ast_node* p, ast_node* v);
 void scopes_init();
-int create_scope(int parent);
+scope* create_scope(scope* parent);
+ast_node* variable_search(ast* tu, char* name, scope* s, bool enforce_nf, token* t);
